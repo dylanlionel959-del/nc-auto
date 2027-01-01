@@ -1,34 +1,11 @@
 #include "NCGeneratorPopup.hpp"
+#include <cstdlib>
 
 using namespace geode::prelude;
 
-namespace {
-    constexpr char const* DIFFICULTIES[10] = {
-        "Easy 2★", "Normal 3★", "Hard 4-5★", "Harder 6-7★", "Insane 8-9★",
-        "Easy Demon 10★", "Medium Demon 10★", "Hard Demon 10★",
-        "Insane Demon 10★", "Extreme Demon 10★"
-    };
-
-    struct Preset { char const* name; ccColor3B color; };
-    const Preset PRESETS[] = {
-        {"Rojo", {255, 0, 0}}, {"Azul", {0, 90, 255}}, {"Morado", {160, 0, 255}},
-        {"Verde", {0, 220, 60}}, {"Blanco", {255, 255, 255}}, {"Negro", {0, 0, 0}},
-        {"Cian", {0, 230, 255}}, {"Amarillo", {255, 220, 0}},
-    };
-    constexpr int PRESET_COUNT = 8;
-
-    // Las fuentes .fnt de GD no tienen el caracter de estrella
-    std::string displayName(int i) {
-        std::string s = DIFFICULTIES[i];
-        auto pos = s.find("★");
-        if (pos != std::string::npos) s.replace(pos, std::string("★").size(), "*");
-        return s;
-    }
-}
-
 NCGeneratorPopup* NCGeneratorPopup::create() {
     auto ret = new NCGeneratorPopup();
-    if (ret->init()) {
+    if (ret->initAnchored(390.f, 260.f, "GJ_square01.png")) {
         ret->autorelease();
         return ret;
     }
@@ -36,125 +13,109 @@ NCGeneratorPopup* NCGeneratorPopup::create() {
     return nullptr;
 }
 
-CCLabelBMFont* NCGeneratorPopup::addLabel(char const* text, float x, float y, float scale) {
-    auto label = CCLabelBMFont::create(text, "bigFont.fnt");
-    label->setScale(scale);
-    label->setPosition({x, y});
-    m_mainLayer->addChild(label);
-    return label;
-}
+bool NCGeneratorPopup::setup() {
+    this->setTitle("Auto Nine Circles (Rampas 3x)");
 
-void NCGeneratorPopup::addButton(char const* text, float x, float y, geode::Function<void()> action) {
-    auto sprite = ButtonSprite::create(text);
-    sprite->setScale(.6f);
-    auto button = CCMenuItemExt::createSpriteExtra(
-        sprite, [action = std::move(action)](auto) mutable { action(); });
-    button->setPosition({x, y});
-    m_buttonMenu->addChild(button);
-}
+    auto winSize = m_mainLayer->getContentSize();
 
-bool NCGeneratorPopup::init() {
-    if (!Popup::init(380.f, 280.f)) return false;
-    this->setTitle("Auto Nine Circles");
+    m_starsLabel = CCLabelBMFont::create("Estrellas: 10", "bigFont.fnt");
+    m_starsLabel->setScale(0.55f);
+    m_starsLabel->setPosition({ winSize.width / 2.f, winSize.height - 52.f });
+    m_mainLayer->addChild(m_starsLabel);
 
-    // Dificultad
-    m_difficultyLabel = addLabel("", 190, 238, .5f);
-    addButton("<", 50, 238, [this] {
-        m_settings.difficulty = (m_settings.difficulty + 9) % 10;
-        refresh();
-    });
-    addButton(">", 330, 238, [this] {
-        m_settings.difficulty = (m_settings.difficulty + 1) % 10;
-        refresh();
-    });
+    auto starMenu = CCMenu::create();
+    starMenu->setPosition({ winSize.width / 2.f, winSize.height - 88.f });
 
-    // Margen y longitud
-    addLabel("Margen %", 60, 203, .4f);
-    m_marginInput = TextInput::create(60.f, "0-100");
-    m_marginInput->setCommonFilter(CommonFilter::Uint);
-    m_marginInput->setMaxCharCount(3);
-    m_marginInput->setString("50");
-    m_marginInput->setPosition({135, 203});
-    m_mainLayer->addChild(m_marginInput);
-
-    addLabel("Largo", 205, 203, .4f);
-    m_lengthInput = TextInput::create(60.f, "120");
-    m_lengthInput->setCommonFilter(CommonFilter::Uint);
-    m_lengthInput->setMaxCharCount(4);
-    m_lengthInput->setString("120");
-    m_lengthInput->setPosition({260, 203});
-    m_mainLayer->addChild(m_lengthInput);
-
-    auto unit = ButtonSprite::create("Bloques");
-    unit->setScale(.5f);
-    auto unitButton = CCMenuItemExt::createSpriteExtra(unit, [this, unit](auto) {
-        m_settings.lengthInSeconds = !m_settings.lengthInSeconds;
-        unit->setString(m_settings.lengthInSeconds ? "Segundos" : "Bloques");
-    });
-    unitButton->setPosition({332, 203});
-    m_buttonMenu->addChild(unitButton);
-
-    // Colores
-    char const* names[3] = {"Principal", "Pulso", "Detalles"};
-    for (int i = 0; i < 3; ++i) {
-        float y = 167.f - i * 30.f;
-        addLabel(names[i], 70, y, .4f);
-        m_colorLabels[i] = addLabel("", 215, y, .4f);
-        m_swatches[i] = CCSprite::createWithSpriteFrameName("GJ_colorBtn_001.png");
-        if (m_swatches[i]) {
-            m_swatches[i]->setScale(.5f);
-            m_swatches[i]->setPosition({300, y});
-            m_mainLayer->addChild(m_swatches[i]);
-        }
-        addButton("<", 140, y, [this, i] {
-            m_colorIndex[i] = (m_colorIndex[i] + PRESET_COUNT - 1) % PRESET_COUNT;
-            refresh();
-        });
-        addButton(">", 265, y, [this, i] {
-            m_colorIndex[i] = (m_colorIndex[i] + 1) % PRESET_COUNT;
-            refresh();
-        });
+    const int starValues[9] = { 2, 3, 4, 5, 6, 7, 8, 9, 10 };
+    for (int i = 0; i < 9; ++i) {
+        int val = starValues[i];
+        auto btn = CCMenuItemSpriteExtra::create(
+            ButtonSprite::create(std::to_string(val).c_str(), "goldFont.fnt", "GJ_button_04.png", 0.7f),
+            this,
+            menu_selector(NCGeneratorPopup::onSelectStars)
+        );
+        btn->setTag(val);
+        btn->setPosition({ (i - 4) * 37.f, 0.f });
+        starMenu->addChild(btn);
     }
+    m_mainLayer->addChild(starMenu);
 
-    // Parpadeo
-    auto flash = ButtonSprite::create("Parpadeo: SI");
-    flash->setScale(.5f);
-    auto flashButton = CCMenuItemExt::createSpriteExtra(flash, [this, flash](auto) {
-        m_settings.flashing = !m_settings.flashing;
-        flash->setString(m_settings.flashing ? "Parpadeo: SI" : "Parpadeo: NO");
-    });
-    flashButton->setPosition({190, 68});
-    m_buttonMenu->addChild(flashButton);
+    m_songInput = CCTextInputNode::create(120.f, 30.f, "Song ID", "bigFont.fnt");
+    m_songInput->setPosition({ winSize.width * 0.25f, winSize.height * 0.44f });
+    m_songInput->setAllowedChars("0123456789");
+    m_mainLayer->addChild(m_songInput);
 
-    addButton("Play / Generar", 190, 32, [this] { generate(); });
-    refresh();
+    auto bpmBtn = CCMenuItemSpriteExtra::create(
+        ButtonSprite::create("Auto BPM", "goldFont.fnt", "GJ_button_02.png", 0.6f),
+        this,
+        menu_selector(NCGeneratorPopup::onFetchBPM)
+    );
+    auto bpmMenu = CCMenu::createWithItem(bpmBtn);
+    bpmMenu->setPosition({ winSize.width * 0.52f, winSize.height * 0.44f });
+    m_mainLayer->addChild(bpmMenu);
+
+    m_bpmInput = CCTextInputNode::create(95.f, 30.f, "BPM", "bigFont.fnt");
+    m_bpmInput->setPosition({ winSize.width * 0.78f, winSize.height * 0.44f });
+    m_bpmInput->setAllowedChars("0123456789.");
+    m_bpmInput->setString("140");
+    m_mainLayer->addChild(m_bpmInput);
+
+    auto genBtn = CCMenuItemSpriteExtra::create(
+        ButtonSprite::create("Generar 3x", "goldFont.fnt", "GJ_button_01.png", 0.85f),
+        this,
+        menu_selector(NCGeneratorPopup::onGenerate)
+    );
+    auto genMenu = CCMenu::createWithItem(genBtn);
+    genMenu->setPosition({ winSize.width / 2.f, 44.f });
+    m_mainLayer->addChild(genMenu);
+
     return true;
 }
 
-void NCGeneratorPopup::refresh() {
-    m_difficultyLabel->setString(displayName(m_settings.difficulty).c_str());
-    for (int i = 0; i < 3; ++i) {
-        auto const& preset = PRESETS[m_colorIndex[i]];
-        m_colorLabels[i]->setString(preset.name);
-        if (m_swatches[i]) m_swatches[i]->setColor(preset.color);
+void NCGeneratorPopup::onSelectStars(CCObject* sender) {
+    if (auto node = typeinfo_cast<CCNode*>(sender)) {
+        m_selectedStars = node->getTag();
+        m_starsLabel->setString(fmt::format("Estrellas: {}", m_selectedStars).c_str());
     }
 }
 
-void NCGeneratorPopup::generate() {
-    m_settings.margin = std::clamp(
-        numFromString<float>(m_marginInput->getString()).unwrapOr(50.f), 0.f, 100.f);
-    m_settings.length = numFromString<float>(m_lengthInput->getString()).unwrapOr(120.f);
-    m_settings.main = PRESETS[m_colorIndex[0]].color;
-    m_settings.pulse = PRESETS[m_colorIndex[1]].color;
-    m_settings.detail = PRESETS[m_colorIndex[2]].color;
+void NCGeneratorPopup::onFetchBPM(CCObject*) {
+    int songID = m_songInput ? std::atoi(m_songInput->getString()) : 0;
+    float currentBPM = (m_bpmInput && m_bpmInput->getString()[0] != '\0')
+        ? static_cast<float>(std::atof(m_bpmInput->getString()))
+        : 140.f;
 
-    auto settings = m_settings; // copia: el popup se destruye al cerrar
-    this->onClose(nullptr);
-
-    auto count = NCBuilder::build(settings);
-    if (count == 0) {
-        Notification::create("No se pudo generar", NotificationIcon::Error)->show();
-    } else {
-        Notification::create(fmt::format("{} objetos creados", count), NotificationIcon::Success)->show();
+    if (auto cached = NCBuilder::getCachedBPMForSong(songID)) {
+        m_bpmInput->setString(fmt::format("{:.1f}", *cached).c_str());
+        Notification::create("BPM cargado desde caché local", NotificationIcon::Success)->show();
+        return;
     }
+
+    Notification::create("Buscando BPM del Song ID...", NotificationIcon::Info)->show();
+
+    NCBuilder::fetchBPMForSongAsync(songID, currentBPM, [this](float bpm, bool fromRemote) {
+        if (m_bpmInput) {
+            m_bpmInput->setString(fmt::format("{:.1f}", bpm).c_str());
+        }
+        if (fromRemote) {
+            Notification::create(fmt::format("BPM detectado: {:.1f}", bpm), NotificationIcon::Success)->show();
+        } else {
+            Notification::create("Sin BPM remoto; se mantuvo el valor manual", NotificationIcon::Warning)->show();
+        }
+    });
+}
+
+void NCGeneratorPopup::onGenerate(CCObject*) {
+    auto editor = LevelEditorLayer::get();
+    if (!editor) return;
+
+    NCBuildOptions opts;
+    opts.stars = m_selectedStars;
+    opts.songID = m_songInput ? std::atoi(m_songInput->getString()) : 0;
+    opts.bpm = (m_bpmInput && m_bpmInput->getString()[0] != '\0')
+        ? static_cast<float>(std::atof(m_bpmInput->getString()))
+        : 140.f;
+
+    NCBuilder::build(editor, opts);
+    this->onClose(nullptr);
 }
