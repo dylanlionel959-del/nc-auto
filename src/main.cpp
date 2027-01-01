@@ -4,25 +4,28 @@
 
 using namespace geode::prelude;
 
-class $modify(NCEditorUI, EditorUI) {
+class $modify(NCModEditorUI, EditorUI) {
     bool init(LevelEditorLayer* editorLayer) {
         if (!EditorUI::init(editorLayer)) return false;
 
-        auto menu = this->getChildByID("editor-buttons-menu");
-        if (!menu) {
-            log::warn("No se encontro editor-buttons-menu");
-            return true;
-        }
+        auto spr = ButtonSprite::create("NC 3x", "goldFont.fnt", "GJ_button_01.png", 0.65f);
+        auto btn = CCMenuItemSpriteExtra::create(
+            spr,
+            this,
+            menu_selector(NCModEditorUI::onOpenNCGenerator)
+        );
 
-        auto sprite = ButtonSprite::create("NC\nGen", 30, true, "bigFont.fnt", "GJ_button_04.png", 30.f, .5f);
-        auto button = CCMenuItemSpriteExtra::create(sprite, this, menu_selector(NCEditorUI::onNCGen));
-        button->setID("nc-gen-button"_spr);
-        menu->addChild(button);
-        menu->updateLayout();
+        auto menu = CCMenu::createWithItem(btn);
+        menu->setID("auto-nc-menu"_spr);
+        menu->setPosition({ 75.f, 260.f });
+        this->addChild(menu);
+
         return true;
     }
 
-    void onNCGen(CCObject*) {
-        if (auto popup = NCGeneratorPopup::create()) popup->show();
+    void onOpenNCGenerator(CCObject*) {
+        if (auto popup = NCGeneratorPopup::create()) {
+            popup->show();
+        }
     }
 };
