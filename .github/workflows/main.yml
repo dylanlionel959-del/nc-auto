@@ -14,10 +14,8 @@ jobs:
         config:
           - name: Windows
             os: windows-latest
-            target: ""
           - name: macOS
             os: macos-latest
-            target: ""
           - name: iOS
             os: macos-latest
             target: iOS
@@ -40,7 +38,6 @@ jobs:
         run: rm -rf build build-android32 build-android64
 
       - name: Build the mod
-        # Si @main sigue trayendo roto el binding de Android64, cámbialo a un tag estable de build-geode-mod
         uses: geode-sdk/build-geode-mod@main
         with:
           combine: true
